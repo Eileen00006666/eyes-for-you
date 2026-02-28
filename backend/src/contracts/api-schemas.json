@@ -1,0 +1,408 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Eyes For You — API Response Contracts",
+    "description": "JSON Schemas for all API responses. Timestamps are ISO 8601. Enum values are lowercase. Field names are camelCase.",
+    "definitions": {
+        "ISO8601": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+            "description": "ISO 8601 UTC timestamp"
+        },
+        "GeoLocation": {
+            "type": "object",
+            "required": [
+                "lat",
+                "lng"
+            ],
+            "properties": {
+                "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                },
+                "lng": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                }
+            },
+            "additionalProperties": false
+        },
+        "EnvironmentAnalysis": {
+            "type": "object",
+            "required": [
+                "riskLevel",
+                "summary",
+                "recommendation"
+            ],
+            "properties": {
+                "riskLevel": {
+                    "type": "string",
+                    "enum": [
+                        "low",
+                        "medium",
+                        "high"
+                    ]
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "recommendation": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "AssistanceRequestData": {
+            "type": "object",
+            "required": [
+                "requestId",
+                "createdBy",
+                "assignedVolunteer",
+                "status",
+                "description",
+                "location",
+                "createdAt",
+                "closedAt"
+            ],
+            "properties": {
+                "requestId": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "string"
+                },
+                "assignedVolunteer": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "matched",
+                        "closed"
+                    ]
+                },
+                "description": {
+                    "type": "string"
+                },
+                "location": {
+                    "$ref": "#/definitions/GeoLocation"
+                },
+                "environmentAnalysis": {
+                    "$ref": "#/definitions/EnvironmentAnalysis"
+                },
+                "createdAt": {
+                    "$ref": "#/definitions/ISO8601"
+                },
+                "closedAt": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/ISO8601"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "RouteStep": {
+            "type": "object",
+            "required": [
+                "instruction",
+                "distanceMeters",
+                "durationSeconds"
+            ],
+            "properties": {
+                "instruction": {
+                    "type": "string"
+                },
+                "distanceMeters": {
+                    "type": "number"
+                },
+                "durationSeconds": {
+                    "type": "number"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RouteData": {
+            "type": "object",
+            "required": [
+                "distanceKm",
+                "estimatedMinutes",
+                "polyline",
+                "summary",
+                "steps"
+            ],
+            "properties": {
+                "distanceKm": {
+                    "type": "number"
+                },
+                "estimatedMinutes": {
+                    "type": "number"
+                },
+                "polyline": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/RouteStep"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "MessageData": {
+            "type": "object",
+            "required": [
+                "messageId",
+                "senderId",
+                "text",
+                "timestamp",
+                "type"
+            ],
+            "properties": {
+                "messageId": {
+                    "type": "string"
+                },
+                "senderId": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "image",
+                        "location",
+                        "system"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "ErrorResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "error"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": false
+                },
+                "error": {
+                    "type": "object",
+                    "required": [
+                        "code",
+                        "message"
+                    ],
+                    "properties": {
+                        "code": {
+                            "type": "string",
+                            "description": "Machine-readable UPPER_SNAKE_CASE code"
+                        },
+                        "message": {
+                            "type": "string",
+                            "description": "Human-readable description"
+                        },
+                        "details": {
+                            "description": "Optional extra context (validation errors, stack traces in dev)"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "RequestResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data",
+                "timestamp"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "$ref": "#/definitions/AssistanceRequestData"
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RequestListResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data",
+                "count",
+                "timestamp"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/AssistanceRequestData"
+                    }
+                },
+                "count": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                }
+            },
+            "additionalProperties": false
+        },
+        "AcceptResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data",
+                "timestamp"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/AssistanceRequestData"
+                        },
+                        {
+                            "properties": {
+                                "status": {
+                                    "const": "matched"
+                                },
+                                "assignedVolunteer": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                }
+            },
+            "additionalProperties": false
+        },
+        "AnalyzeResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "$ref": "#/definitions/EnvironmentAnalysis"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RouteResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data",
+                "timestamp"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "$ref": "#/definitions/RouteData"
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                }
+            },
+            "additionalProperties": false
+        },
+        "MessageResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data",
+                "timestamp"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "$ref": "#/definitions/MessageData"
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                }
+            },
+            "additionalProperties": false
+        },
+        "MessageListResponse": {
+            "type": "object",
+            "required": [
+                "success",
+                "data",
+                "count",
+                "timestamp"
+            ],
+            "properties": {
+                "success": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/MessageData"
+                    }
+                },
+                "count": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "timestamp": {
+                    "$ref": "#/definitions/ISO8601"
+                }
+            },
+            "additionalProperties": false
+        }
+    }
+}

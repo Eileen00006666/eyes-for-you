@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ────────────────────────────────────────────
+
+    // True when the caller is signed in
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Fetch the caller's user document
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // True when the caller's role matches one of the provided values
+    function hasRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+
+    // True when the assistance request is NOT closed
+    function requestIsNotClosed(requestId) {
+      return get(/databases/$(database)/documents/assistanceRequests/$(requestId)).data.status != 'closed';
+    }
+
+    // True when the caller is a participant (creator or assigned volunteer)
+    function isParticipant(requestId) {
+      let req = get(/databases/$(database)/documents/assistanceRequests/$(requestId)).data;
+      return request.auth.uid == req.createdBy || request.auth.uid == req.assignedVolunteer;
+    }
+
+    // ── Users collection ────────────────────────────────────────────
+
+    match /users/{userId} {
+      // Any authenticated user can read any profile (needed for role checks)
+      allow read: if isAuthenticated();
+
+      // Users can create their own profile on sign-up
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+
+      // Users can update only their own profile;
+      // the 'role' field cannot be changed by the user themselves
+      allow update: if isAuthenticated()
+                    && request.auth.uid == userId
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+
+      // Only admins can delete user documents
+      allow delete: if hasRole('admin');
+    }
+
+    // ── Assistance Requests collection ──────────────────────────────
+
+    match /assistanceRequests/{requestId} {
+      // Any authenticated user can read requests (volunteers browse open ones)
+      allow read: if isAuthenticated();
+
+      // Citizens and admins can create requests
+      allow create: if isAuthenticated()
+                    && (hasRole('citizen') || hasRole('admin'))
+                    && request.resource.data.createdBy == request.auth.uid;
+
+      // Updates are allowed when the request is NOT closed, and:
+      //   • the caller is the creator, OR
+      //   • the caller is a volunteer accepting (status goes from open → matched)
+      allow update: if isAuthenticated()
+                    && resource.data.status != 'closed'
+                    && (
+                         // Creator can update their own open request
+                         request.auth.uid == resource.data.createdBy
+                         // Volunteer accepting: must be a volunteer, request must be open,
+                         // and new status must be 'matched'
+                         || (
+                              hasRole('volunteer')
+                              && resource.data.status == 'open'
+                              && request.resource.data.status == 'matched'
+                              && request.resource.data.assignedVolunteer == request.auth.uid
+                            )
+                         // Participant closing: matched → closed
+                         || (
+                              resource.data.status == 'matched'
+                              && request.resource.data.status == 'closed'
+                              && (
+                                   request.auth.uid == resource.data.createdBy
+                                   || request.auth.uid == resource.data.assignedVolunteer
+                                 )
+                            )
+                         // Admin override
+                         || hasRole('admin')
+                       );
+
+      // Only the creator or an admin can delete (and only if not closed)
+      allow delete: if isAuthenticated()
+                    && resource.data.status != 'closed'
+                    && (request.auth.uid == resource.data.createdBy || hasRole('admin'));
+    }
+
+    // ── Messages sub-collection: messages/{requestId}/items/{messageId} ─
+
+    match /messages/{requestId}/items/{messageId} {
+      // Only matched participants can read messages
+      allow read: if isAuthenticated() && isParticipant(requestId);
+
+      // Only matched participants can create messages, and only while
+      // the request is still matched (not closed)
+      allow create: if isAuthenticated()
+                    && isParticipant(requestId)
+                    && requestIsNotClosed(requestId)
+                    && request.resource.data.senderId == request.auth.uid;
+
+      // Messages are immutable — no edits or deletes
+      allow update, delete: if false;
+    }
+
+    // ── Audit logs ──────────────────────────────────────────────────
+
+    match /audit_logs/{document=**} {
+      allow read: if hasRole('admin');
+      allow write: if false; // Only Cloud Functions / Admin SDK
+    }
+
+    // ── Public profiles (optional) ──────────────────────────────────
+
+    match /public_profiles/{userId} {
+      allow read: if true;
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+  }
+}

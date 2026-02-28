@@ -1,0 +1,32 @@
+{
+    "indexes": [
+        {
+            "collectionGroup": "users",
+            "queryScope": "Collection",
+            "fields": [
+                {
+                    "fieldPath": "updatedAt",
+                    "order": "DESCENDING"
+                },
+                {
+                    "fieldPath": "__name__",
+                    "order": "DESCENDING"
+                }
+            ]
+        },
+        {
+            "collectionGroup": "audit_logs",
+            "queryScope": "Collection",
+            "fields": [
+                {
+                    "fieldPath": "uid",
+                    "order": "ASCENDING"
+                },
+                {
+                    "fieldPath": "timestamp",
+                    "order": "DESCENDING"
+                }
+            ]
+        }
+    ]
+}
